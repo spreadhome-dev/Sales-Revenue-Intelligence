@@ -1,0 +1,993 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sales & Revenue Intelligence Dashboard · BC Live</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+:root{
+  --bg:#080c14;--bg2:#0e1521;--bg3:#151e2e;--bd:#1e2d45;--bd2:#253550;
+  --txt:#dde4f0;--txt2:#5a7290;--txt3:#8da4bf;
+  --gold:#f5a623;--gold2:#ffc85a;
+  --grn:#10b981;--red:#ef4444;--blu:#3b82f6;--prp:#a855f7;--cyn:#06b6d4;
+  --r:10px;--r2:6px;--sh:0 4px 24px rgba(0,0,0,.5)
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;font-family:'Segoe UI',system-ui,sans-serif;background:var(--bg);color:var(--txt);font-size:13px;line-height:1.5}
+::-webkit-scrollbar{width:5px;height:5px}::-webkit-scrollbar-track{background:var(--bg2)}::-webkit-scrollbar-thumb{background:var(--bd2);border-radius:3px}
+body{display:flex;flex-direction:column;min-height:100vh}
+header{display:flex;align-items:center;justify-content:space-between;padding:0 20px;height:50px;background:var(--bg2);border-bottom:1px solid var(--bd);position:sticky;top:0;z-index:90;flex-shrink:0}
+.logo{font-size:14px;font-weight:600;letter-spacing:-.2px;color:var(--gold)}
+.logo em{color:var(--txt3);font-style:normal;font-weight:400;font-size:12px}
+.hdr-right{display:flex;align-items:center;gap:10px}
+.sync-pill{display:flex;align-items:center;gap:6px;background:var(--bg3);border:1px solid var(--bd);border-radius:20px;padding:3px 10px;font-size:11px;color:var(--txt2)}
+.dot{width:6px;height:6px;border-radius:50%;background:var(--txt2);flex-shrink:0}
+.dot.live{background:var(--grn);box-shadow:0 0 6px var(--grn);animation:blink 2s infinite}
+.dot.err{background:var(--red)}
+.dot.syncing{background:var(--gold);animation:blink .7s infinite}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.3}}
+.btn{padding:5px 12px;border-radius:var(--r2);border:1px solid var(--bd);background:var(--bg3);color:var(--txt);cursor:pointer;font-size:11px;transition:.15s}
+.btn:hover{border-color:var(--bd2);background:var(--bd)}
+.btn.acc{background:var(--gold);border-color:var(--gold);color:#000;font-weight:600}
+.btn.acc:hover{background:var(--gold2);border-color:var(--gold2)}
+.btn.cyn{background:transparent;border-color:var(--cyn);color:var(--cyn)}
+.btn.cyn:hover{background:rgba(6,182,212,.2);border-color:var(--cyn)}
+#prog{height:2px;background:transparent;position:relative;overflow:hidden;flex-shrink:0}
+#prog-fill{height:100%;background:linear-gradient(90deg,var(--gold),var(--gold2));width:0;transition:width .3s;position:absolute}
+#prog-fill.run{animation:slide 1.4s infinite;width:35%!important}
+@keyframes slide{0%{left:-35%}100%{left:100%}}
+nav{display:flex;gap:1px;padding:0 16px;background:var(--bg2);border-bottom:1px solid var(--bd);overflow-x:auto;flex-shrink:0}
+.tb{padding:10px 14px;border:none;background:transparent;color:var(--txt2);cursor:pointer;font-size:12px;font-weight:500;border-bottom:2px solid transparent;transition:.15s;white-space:nowrap}
+.tb:hover{color:var(--txt)}.tb.on{color:var(--gold);border-bottom-color:var(--gold)}
+main{flex:1;overflow:auto;padding:18px 20px;display:flex;flex-direction:column;gap:16px}
+.page{display:none;flex-direction:column;gap:16px}.page.on{display:flex}
+.card{background:var(--bg2);border:1px solid var(--bd);border-radius:var(--r);padding:16px;box-shadow:var(--sh)}
+.ct{font-size:10px;text-transform:uppercase;letter-spacing:1px;color:var(--txt2);font-weight:600;margin-bottom:12px}
+.kpi-row{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px}
+.kpi{background:var(--bg2);border:1px solid var(--bd);border-radius:var(--r);padding:14px 16px;position:relative;overflow:hidden;transition:.2s}
+.kpi::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;background:var(--acc,var(--gold))}
+.kpi:hover{border-color:var(--bd2);transform:translateY(-1px)}
+.kl{font-size:10px;text-transform:uppercase;letter-spacing:.7px;color:var(--txt2);margin-bottom:6px}
+.kv{font-size:20px;font-weight:700;color:var(--txt);font-variant-numeric:tabular-nums;line-height:1.1;font-family:'Consolas','SF Mono',monospace}
+.ks{font-size:10px;color:var(--txt2);margin-top:3px}
+.ch-row{display:grid;grid-template-columns:2fr 1fr;gap:14px}
+@media(max-width:860px){.ch-row{grid-template-columns:1fr}}
+.ch{position:relative;height:300px;width:100%}.ch canvas{max-height:100%;max-width:100%}
+.tw{overflow-x:auto;margin-top:2px}
+table{width:100%;border-collapse:collapse}
+th{padding:8px 10px;text-align:left;font-size:10px;text-transform:uppercase;letter-spacing:.7px;color:var(--txt2);font-weight:600;border-bottom:1px solid var(--bd);white-space:nowrap}
+td{padding:7px 10px;border-bottom:1px solid rgba(30,45,69,.5);font-size:12px}
+tr:last-child td{border-bottom:none}tr:hover td{background:rgba(30,45,69,.3)}
+.nr{text-align:right;font-family:'Consolas','SF Mono',monospace;font-size:11px}
+.mono{font-family:'Consolas','SF Mono',monospace;font-size:11px}
+.tag{display:inline-block;padding:2px 7px;border-radius:10px;font-size:10px;font-weight:600}
+.t-amz{background:rgba(245,166,35,.12);color:var(--gold);border:1px solid rgba(245,166,35,.25)}
+.t-tat{background:rgba(168,85,247,.12);color:var(--prp);border:1px solid rgba(168,85,247,.25)}
+.t-shop{background:rgba(16,185,129,.12);color:var(--grn);border:1px solid rgba(16,185,129,.25)}
+.t-off{background:rgba(59,130,246,.12);color:var(--blu);border:1px solid rgba(59,130,246,.25)}
+.inv-bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;background:var(--bg3);padding:10px 12px;border-radius:var(--r2);border:1px solid var(--bd);margin-bottom:12px}
+.inv-bar input[type=text]{flex:1;min-width:180px;padding:6px 10px;background:var(--bg);border:1px solid var(--bd);border-radius:var(--r2);color:var(--txt);font-size:12px;font-family:inherit;outline:none}
+.inv-bar input[type=text]:focus{border-color:var(--gold)}
+.inv-bar input[type=text]::placeholder{color:var(--txt2)}
+.inv-count{font-size:11px;color:var(--txt2);white-space:nowrap;margin-left:auto}
+.inv-location-filter{padding:6px 10px;background:var(--bg);border:1px solid var(--bd);border-radius:var(--r2);color:var(--txt);font-size:12px;cursor:pointer}
+.inv-location-filter:focus{outline:none;border-color:var(--gold)}
+th.sortable{cursor:pointer;user-select:none;transition:.15s}
+th.sortable:hover{color:var(--txt);background:rgba(30,45,69,.4)}
+th.sort-asc::after{content:' ↑';color:var(--gold)}
+th.sort-desc::after{content:' ↓';color:var(--gold)}
+.stk-red{color:#ef4444!important;background:rgba(239,68,68,.1)!important;font-weight:700!important}
+.stk-yel{color:#f5a623!important;background:rgba(245,166,35,.1)!important;font-weight:700!important}
+.stk-grn{color:#10b981!important;background:rgba(16,185,129,.1)!important;font-weight:600!important}
+.badge-low{display:inline-block;padding:1px 6px;border-radius:8px;font-size:9px;font-weight:700;background:rgba(239,68,68,.12);color:#ef4444;border:1px solid rgba(239,68,68,.25);margin-left:5px;vertical-align:middle}
+.filter-bar{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end;margin-bottom:16px;background:var(--bg3);padding:12px;border-radius:var(--r);border:1px solid var(--bd)}
+.filter-group{display:flex;flex-direction:column;gap:4px}
+.filter-group label{font-size:10px;color:var(--txt2);text-transform:uppercase}
+.nodata{text-align:center;padding:50px 20px;color:var(--txt2)}
+.nodata-icon{font-size:36px;margin-bottom:10px}
+#overlay{display:none;position:fixed;inset:0;background:rgba(8,12,20,.93);z-index:200;align-items:center;justify-content:center;flex-direction:column;gap:14px}
+#overlay.on{display:flex}
+.spin{width:36px;height:36px;border:2px solid var(--bg3);border-top-color:var(--gold);border-radius:50%;animation:rot .7s linear infinite}
+@keyframes rot{to{transform:rotate(360deg)}}
+#ov-msg{color:var(--txt3);font-size:13px}#ov-det{color:var(--txt2);font-size:11px;height:16px}
+#toasts{position:fixed;top:58px;right:16px;z-index:300;display:flex;flex-direction:column;gap:7px;pointer-events:none}
+.toast{padding:9px 14px;border-radius:var(--r2);font-size:12px;animation:tin .25s;max-width:300px;border-left:3px solid;pointer-events:all}
+.toast.ok{background:rgba(16,185,129,.12);border-color:var(--grn);color:var(--txt)}
+.toast.er{background:rgba(239,68,68,.12);border-color:var(--red);color:var(--txt)}
+.toast.in{background:rgba(59,130,246,.12);border-color:var(--blu);color:var(--txt)}
+@keyframes tin{from{opacity:0;transform:translateX(16px)}}
+.modal{display:none;position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:150;align-items:center;justify-content:center}
+.modal.on{display:flex}
+.mbox{background:var(--bg2);border:1px solid var(--bd2);border-radius:14px;padding:24px;width:450px;max-width:94vw;box-shadow:var(--sh)}
+.mbox h3{font-size:15px;font-weight:600;margin-bottom:18px;color:var(--gold)}
+.fg{margin-bottom:12px}
+.fg label{display:block;font-size:10px;text-transform:uppercase;letter-spacing:.7px;color:var(--txt2);margin-bottom:4px}
+.fg input, .fg select{width:100%;padding:7px 10px;background:var(--bg3);border:1px solid var(--bd);border-radius:var(--r2);color:var(--txt);font-size:12px;font-family:inherit}
+.fg input:focus, .fg select:focus{outline:none;border-color:var(--gold)}
+.date-range{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.mbtns{display:flex;gap:8px;justify-content:flex-end;margin-top:18px}
+.callout{border-radius:var(--r2);padding:11px 14px;font-size:12px;border-left:3px solid;line-height:1.6}
+.callout.err{background:rgba(239,68,68,.07);border-color:var(--red);color:var(--txt3)}
+.callout.inf{background:rgba(59,130,246,.07);border-color:var(--blu);color:var(--txt3)}
+.callout strong{color:var(--txt)}.callout code{background:var(--bg3);padding:1px 5px;border-radius:3px;font-family:monospace;font-size:11px}
+.loc-tag-delhi{background:rgba(245,166,35,.15);color:#f5a623;padding:2px 8px;border-radius:12px;font-size:10px;font-weight:600}
+.loc-tag-karnataka{background:rgba(168,85,247,.15);color:#a855f7;padding:2px 8px;border-radius:12px;font-size:10px;font-weight:600}
+.loc-tag-mumbai{background:rgba(34,197,94,.15);color:#22c55e;padding:2px 8px;border-radius:12px;font-size:10px;font-weight:600}
+.platform-table{width:100%}
+.platform-table th, .platform-table td{padding:10px 12px}
+</style>
+</head>
+<body>
+<div id="toasts"></div>
+<div id="overlay">
+  <div class="spin"></div>
+  <div id="ov-msg">Connecting to Business Central…</div>
+  <div id="ov-det"></div>
+</div>
+<header>
+  <div class="logo" id="logo">Sales & Revenue Intelligence <em>· BC Live</em></div>
+  <div class="hdr-right">
+    <div class="sync-pill"><div class="dot" id="dot"></div><span id="sync-info">Not synced</span></div>
+    <button class="btn acc" onclick="APP.sync()">&#8635; Refresh</button>
+    <button class="btn cyn" onclick="APP.forceFullSync()">&#8635; Full Sync</button>
+    <button class="btn" onclick="APP.openSettings()">&#9881; Settings</button>
+  </div>
+</header>
+<div id="prog"><div id="prog-fill"></div></div>
+<nav id="nav">
+  <button class="tb on" data-page="overview">Overview</button>
+  <button class="tb" data-page="platform">Platform</button>
+  <button class="tb" data-page="skus">SKU MIS</button>
+  <button class="tb" data-page="inventory">Inventory</button>
+  <button class="tb" data-page="customers">Customers</button>
+  <button class="tb" data-page="returns">Returns</button>
+  <button class="tb" data-page="daily">Daily Sales</button>
+</nav>
+<main>
+  <section class="page on" id="pg-overview">
+    <div id="err-banner" style="display:none"></div>
+    <div id="kpi-grid" class="kpi-row"></div>
+    <div class="ch-row">
+      <div class="card"><div class="ct">Monthly Revenue (Net)</div><div class="ch"><canvas id="ch-monthly"></canvas></div><div id="monthly-tbl" class="tw" style="margin-top:14px"></div></div>
+      <div class="card"><div class="ct">Platform Split (Net Sales)</div><div class="ch" style="min-height:280px"><canvas id="ch-pie"></canvas></div></div>
+    </div>
+    <div class="card"><div class="ct">Platform Summary (Net Sales & Returns)</div><div id="plt-tbl" class="tw"></div></div>
+  </section>
+  <section class="page" id="pg-platform">
+    <div class="card"><div class="ct">Platform Monthly Trend (Net)</div><div class="ch" style="height:380px"><canvas id="ch-trend"></canvas></div><div id="trend-tbl" class="tw" style="margin-top:16px"></div></div>
+    <div id="plt-kpis" class="kpi-row" style="margin-top:4px"></div>
+  </section>
+  <section class="page" id="pg-skus">
+    <div class="card">
+      <div class="ct">Top SKUs by Net Revenue</div>
+      <div id="sku-tbl" class="tw"></div>
+    </div>
+  </section>
+  <section class="page" id="pg-inventory">
+    <div class="card">
+      <div class="ct">Inventory — Stock on Hand (By Location)</div>
+      <div class="inv-bar">
+        <input type="text" id="inv-search" placeholder="🔍 Search SKU or Description…" oninput="APP.filterInventory()">
+        <select id="inv-location-filter" class="inv-location-filter" onchange="APP.filterInventory()">
+          <option value="ALL">📍 All Locations</option>
+          <option value="Delhi">📍 Delhi</option>
+          <option value="Karnataka">📍 Karnataka</option>
+          <option value="Mumbai">📍 Mumbai</option>
+        </select>
+        <span id="inv-count" class="inv-count"></span>
+        <button class="btn" onclick="APP.exportInventoryCSV()" style="white-space:nowrap">⬇ Export CSV</button>
+      </div>
+      <div id="inv-tbl" class="tw"></div>
+    </div>
+  </section>
+  <section class="page" id="pg-customers">
+    <div class="card"><div class="ct">Customer Analytics (Net Sales)</div><div id="cust-tbl" class="tw"></div></div>
+  </section>
+  <section class="page" id="pg-returns">
+    <div class="card"><div class="ct">Returns Analysis</div><div id="ret-tbl" class="tw"></div></div>
+    <div class="card"><div class="ct">Return Rate by Platform</div><div class="ch" style="height:260px"><canvas id="ch-return-rate"></canvas></div></div>
+  </section>
+  <section class="page" id="pg-daily">
+    <div class="card">
+      <div class="ct">Daily Sales Explorer</div>
+      <div class="filter-bar">
+        <div class="filter-group">
+          <label>Platform</label>
+          <select id="daily-platform-filter">
+            <option value="ALL">All Platforms</option>
+            <option value="Amazon-Delhi">Amazon-Delhi</option>
+            <option value="Amazon-Karnataka">Amazon-Karnataka</option>
+            <option value="Amazon-Mumbai">Amazon-Mumbai</option>
+            <option value="Tatacliq">Tatacliq</option>
+            <option value="Shopify">Shopify</option>
+            <option value="Offline">Offline</option>
+          </select>
+        </div>
+        <div class="filter-group">
+          <label>From Date</label>
+          <input type="date" id="daily-from">
+        </div>
+        <div class="filter-group">
+          <label>To Date</label>
+          <input type="date" id="daily-to">
+        </div>
+        <button class="btn acc" onclick="APP.refreshDailyView()">Apply Filter</button>
+      </div>
+      <div class="ch" style="height:300px"><canvas id="ch-daily"></canvas></div>
+      <div id="daily-tbl" class="tw" style="margin-top:16px"></div>
+    </div>
+  </section>
+</main>
+<div class="modal" id="modal-settings">
+  <div class="mbox">
+    <h3>&#9881; BC Connection Settings</h3>
+    <div class="callout inf" style="margin-bottom:14px">
+      <strong>Note:</strong> Date range filters sales/transactions data only.<br>
+      <strong>Inventory</strong> always shows current stock (no date filter).
+    </div>
+    <div class="fg"><label>OData Base URL</label><input id="s-url" type="text"></div>
+    <div class="fg"><label>Username</label><input id="s-user" type="text"></div>
+    <div class="fg"><label>Password</label><input id="s-pass" type="password"></div>
+    <div class="fg"><label>Companies (comma separated)</label><input id="s-cos" type="text"></div>
+    <div class="date-range">
+      <div class="fg"><label>From Date (YYYY-MM-DD)</label><input id="s-from-date" type="text" placeholder="Start date for sales data"></div>
+      <div class="fg"><label>To Date (YYYY-MM-DD)</label><input id="s-to-date" type="text" placeholder="End date for sales data"></div>
+    </div>
+    <div class="mbtns">
+      <button class="btn" onclick="APP.closeSettings()">Cancel</button>
+      <button class="btn acc" onclick="APP.saveSettings()">Save &amp; Sync</button>
+    </div>
+  </div>
+</div>
+<script>
+//=============================================================================
+// SALES & REVENUE INTELLIGENCE DASHBOARD - FINAL VERSION
+// Features:
+// - Dynamic date range showing actual data availability
+// - Location filter for Inventory tab
+// - Fixed fetchAll with proper $skip pagination
+// - Settings panel with From Date AND To Date filters
+//=============================================================================
+
+(function(){
+  const LS = localStorage;
+  const CFG = {
+    get url()  { return LS.getItem('bc_url')  || 'https://erp.spreadspain.in:7048/BC230/ODataV4'; },
+    get user() { return LS.getItem('bc_user') || 'Manoj'; },
+    get pass() { return LS.getItem('bc_pass') || '$Manoj@2024'; },
+    get cos()  { return (LS.getItem('bc_cos') || 'SPREAD,SPREADKARNATAKA,SPREADMUMBAI').split(',').map(s=>s.trim()); },
+    get fromDate() { return LS.getItem('bc_from_date') || '2024-01-01'; },
+    get toDate()   { return LS.getItem('bc_to_date') || new Date().toISOString().slice(0,10); },
+    refreshMs: 2 * 60 * 60 * 1000
+  };
+
+  const CO_LABEL = { SPREAD:'Delhi', SPREADKARNATAKA:'Karnataka', SPREADMUMBAI:'Mumbai' };
+  const PLT_CLR = {
+    'Amazon-Delhi':'#FF9900','Amazon-Karnataka':'#FFB347','Amazon-Mumbai':'#FFD080',
+    'Tatacliq':'#a855f7','Shopify':'#22c55e','Offline':'#3b82f6'
+  };
+  const PLTS = ['Amazon-Delhi','Amazon-Karnataka','Amazon-Mumbai','Tatacliq','Shopify','Offline'];
+
+  function getPlatform(customerName, company) {
+    const n = (customerName || '').toUpperCase().trim();
+    const co = (company || '').toUpperCase().trim();
+    if (n.startsWith('AMAZON')) {
+      if (co === 'SPREAD') return 'Amazon-Delhi';
+      if (co === 'SPREADKARNATAKA') return 'Amazon-Karnataka';
+      if (co === 'SPREADMUMBAI') return 'Amazon-Mumbai';
+      return 'Amazon-Delhi';
+    }
+    if (n.startsWith('TATA UNISTORE LIMITED')) return 'Tatacliq';
+    if (n.includes('ONLINE')) return 'Shopify';
+    return 'Offline';
+  }
+
+  function pltTag(p) {
+    const c = p.startsWith('Amazon')?'t-amz':p==='Tatacliq'?'t-tat':p==='Shopify'?'t-shop':'t-off';
+    return `<span class="tag ${c}">${p}</span>`;
+  }
+
+  function getLocationTag(loc) {
+    if (loc === 'Delhi') return '<span class="loc-tag-delhi">📍 Delhi</span>';
+    if (loc === 'Karnataka') return '<span class="loc-tag-karnataka">📍 Karnataka</span>';
+    if (loc === 'Mumbai') return '<span class="loc-tag-mumbai">📍 Mumbai</span>';
+    return loc;
+  }
+
+  const INR = n => {
+    if (n == null || isNaN(n)) return '—';
+    if (n >= 1e7) return '₹' + (n/1e7).toFixed(2) + 'Cr';
+    if (n >= 1e5) return '₹' + (n/1e5).toFixed(2) + 'L';
+    return '₹' + Math.round(n).toLocaleString('en-IN');
+  };
+  const NUM = n => n == null ? '—' : Math.round(n).toLocaleString('en-IN');
+  const PCT = n => n == null ? '—' : n.toFixed(1) + '%';
+  const el = id => document.getElementById(id);
+
+  function toast(msg, type='in', dur=4000) {
+    const d = document.createElement('div');
+    d.className = 'toast ' + type;
+    d.textContent = msg;
+    el('toasts').appendChild(d);
+    setTimeout(() => d.remove(), dur);
+  }
+
+  function setLoading(on, msg, det) {
+    el('overlay').classList.toggle('on', on);
+    if (msg != null) el('ov-msg').textContent = msg;
+    if (det != null) el('ov-det').textContent = det;
+  }
+
+  function setProgress(pct) {
+    const f = el('prog-fill');
+    if (pct < 0) { f.classList.add('run'); }
+    else { f.classList.remove('run'); f.style.width = pct + '%'; if (pct >= 100) setTimeout(()=>f.style.width='0',700); }
+  }
+
+  function setSyncStatus(state, text) {
+    el('dot').className = 'dot ' + state;
+    el('sync-info').textContent = text;
+  }
+
+  function showPage(id) {
+    document.querySelectorAll('.page').forEach(p => p.classList.remove('on'));
+    document.querySelectorAll('.tb').forEach(b => b.classList.remove('on'));
+    const pg = el('pg-' + id); if (pg) pg.classList.add('on');
+    const tb = document.querySelector(`.tb[data-page="${id}"]`); if (tb) tb.classList.add('on');
+    if (id === 'daily' && window.APP && window.APP.refreshDailyView) window.APP.refreshDailyView();
+    if (id === 'platform') {
+      setTimeout(() => {
+        const chart = Chart.getChart('ch-pie');
+        if (chart) chart.resize();
+      }, 100);
+    }
+  }
+
+  function noDataEl(elId, msg) {
+    el(elId).innerHTML = `<div class="nodata"><div class="nodata-icon">📊</div>${msg||'No data — click Refresh to sync'}</div>`;
+  }
+
+  function destroyChart(id) { const c = Chart.getChart(id); if (c) c.destroy(); }
+
+  // IndexedDB for caching
+  const STORE = {
+    db: null,
+    async open() {
+      if (this.db) return;
+      await new Promise((res, rej) => {
+        const r = indexedDB.open('iqDash_v11', 1);
+        r.onupgradeneeded = e => e.target.result.createObjectStore('kv');
+        r.onsuccess = e => { this.db = e.target.result; res(); };
+        r.onerror = () => rej(r.error);
+      });
+    },
+    async set(k, v) {
+      await this.open();
+      return new Promise((res, rej) => {
+        const tx = this.db.transaction('kv', 'readwrite');
+        tx.objectStore('kv').put(v, k).onsuccess = () => res();
+        tx.onerror = () => rej(tx.error);
+      });
+    },
+    async get(k) {
+      await this.open();
+      return new Promise((res, rej) => {
+        const tx = this.db.transaction('kv', 'readonly');
+        const r = tx.objectStore('kv').get(k);
+        r.onsuccess = () => res(r.result);
+        r.onerror = () => rej(r.error);
+      });
+    }
+  };
+
+  function getLastSyncTime() {
+    return localStorage.getItem('lastSyncDate') || '';
+  }
+
+  function setLastSyncTime() {
+    localStorage.setItem('lastSyncDate', new Date().toISOString());
+  }
+
+  function clearLastSyncTime() {
+    localStorage.removeItem('lastSyncDate');
+  }
+
+  function makeHeaders() {
+    return {
+      'Authorization': 'Basic ' + btoa(CFG.user + ':' + CFG.pass),
+      'Accept': 'application/json;odata.metadata=minimal',
+      'OData-MaxVersion': '4.0', 'OData-Version': '4.0'
+    };
+  }
+
+  // FIXED fetchAll with proper $skip pagination
+  async function fetchAll(url, onProg) {
+    let rows = [];
+    const pageSize = 5000;
+    let skip = 0;
+    let hasMore = true;
+    let pageNum = 1;
+    
+    let baseUrl = url;
+    baseUrl = baseUrl.replace(/\$top=\d+/g, '');
+    baseUrl = baseUrl.replace(/\$skip=\d+/g, '');
+    baseUrl = baseUrl.replace(/\$count=true/g, '');
+    baseUrl = baseUrl.replace(/\?\&/g, '?');
+    baseUrl = baseUrl.replace(/\&\&/g, '&');
+    baseUrl = baseUrl.replace(/&\s*$/, '');
+    
+    while (hasMore) {
+      const paginatedUrl = `${baseUrl}${baseUrl.includes('?') ? '&' : '?'}$top=${pageSize}&$skip=${skip}`;
+      
+      const response = await fetch(paginatedUrl, { headers: makeHeaders() });
+      
+      if (!response.ok) {
+        throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+      }
+      
+      const json = await response.json();
+      const items = json.value || [];
+      rows = rows.concat(items);
+      
+      if (items.length < pageSize) {
+        hasMore = false;
+      } else {
+        skip += pageSize;
+        pageNum++;
+      }
+      
+      if (onProg) onProg(rows.length);
+      await new Promise(r => setTimeout(r, 50));
+    }
+    
+    return rows;
+  }
+
+  async function fetchCompany(co, onStatus) {
+    onStatus(`Items — ${CO_LABEL[co] || co}`, 'Starting...');
+    
+    const itemFields = 'No,Description,EDC_Actual_Inventory,EDC_Barcode,Item_Category_Code';
+    let itemsUrl = `${CFG.url}/Company('${encodeURIComponent(co)}')/Items?$select=${itemFields}`;
+    
+    const items = await fetchAll(itemsUrl, (count) => {
+      onStatus(`Items — ${CO_LABEL[co] || co}`, `${count.toLocaleString()} items`);
+    });
+    
+    console.log(`✅ ${co}: ${items.length.toLocaleString()} items`);
+    
+    onStatus(`Ledger — ${CO_LABEL[co] || co}`, 'Starting...');
+    const ledgerFields = 'Item_No,Entry_Type,Quantity,Sales_Amount_Actual,Document_No,Posting_Date,EDC_Customer_Name,Document_Type';
+    let entriesUrl = `${CFG.url}/Company('${encodeURIComponent(co)}')/ITEM_LEDGER_ENTRIES?$filter=Posting_Date ge ${CFG.fromDate} and Posting_Date le ${CFG.toDate}&$select=${ledgerFields}`;
+    
+    const entries = await fetchAll(entriesUrl, (count) => {
+      onStatus(`Ledger — ${CO_LABEL[co] || co}`, `${count.toLocaleString()} entries`);
+    });
+    
+    return { co, items, entries };
+  }
+
+  let STATE = null;
+  let _invItems = [];
+  let _invSort = { col: 'sku', dir: 'asc' };
+
+  function processData(results) {
+    const itemMap = {};
+    results.forEach(({ items }) => {
+      items.forEach(i => { const k = i.No_ || i.No || ''; if (k) itemMap[k] = i; });
+    });
+
+    const ymLbl = ym => { const [y,m]=ym.split('-'); return new Date(+y,+m-1,1).toLocaleString('en',{month:'short',year:'2-digit'}); };
+
+    let grossSales = 0, returnAmount = 0, netSales = 0, totalQty = 0;
+    const orderSet = new Set(), skuSet = new Set(), custSet = new Set();
+    const mMap = {}, pMap = {}, pmMap = {}, skuM = {}, custM = {}, catM = {};
+    const returnLines = [];
+    const dailyMap = new Map();
+    let minDate = null, maxDate = null;
+
+    results.forEach(({ co, entries }) => {
+      entries.forEach(r => {
+        const docType = r.Document_Type || '';
+        const isSale = (docType === 'Sales Shipment') && (r.Entry_Type === 'Sale');
+        const isReturn = (docType === 'Sales Return Receipt') && (r.Entry_Type === 'Sale');
+        if (!isSale && !isReturn) return;
+
+        const dStr = r.Posting_Date || ''; if (!dStr) return;
+        if (!minDate || dStr < minDate) minDate = dStr;
+        if (!maxDate || dStr > maxDate) maxDate = dStr;
+
+        const absAmt = Math.abs(+(r.Sales_Amount_Actual || 0));
+        const absQty = Math.abs(+(r.Quantity || 0));
+        const amt = isSale ? absAmt : -absAmt;
+        const qty = isSale ? -absQty : absQty;
+
+        const itemNo = r.Item_No || '';
+        const custNo = r.Source_No || r.Sell_to_Customer_No || '';
+        const docNo = r.Document_No || '';
+        const d = new Date(dStr); if (isNaN(d)) return;
+        const dateKey = dStr.slice(0,10);
+        const ym = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`;
+        const custName = r.EDC_Customer_Name || custNo;
+        const plt = getPlatform(custName, co);
+        const item = itemMap[itemNo] || {};
+        const desc = item.Description || r.Description || itemNo;
+        const cat = item.Item_Category_Code || 'Other';
+
+        if (isSale) {
+          grossSales += absAmt;
+          totalQty += absQty;
+          orderSet.add(docNo);
+          skuSet.add(itemNo);
+          custSet.add(custNo);
+          netSales += absAmt;
+        } else {
+          returnAmount += absAmt;
+          netSales -= absAmt;
+          returnLines.push({ date: dStr, sku: itemNo, desc, custName, plt, amount: absAmt, qty: absQty, docNo });
+        }
+
+        if (!mMap[ym]) mMap[ym] = { label: ymLbl(ym), amt: 0, qty: 0 };
+        mMap[ym].amt += amt;
+        mMap[ym].qty += qty;
+
+        if (!pMap[plt]) pMap[plt] = { amt:0, qty:0, orders:new Set(), returnAmt:0 };
+        pMap[plt].amt += amt;
+        pMap[plt].qty += qty;
+        if (docNo) pMap[plt].orders.add(docNo);
+        if (isReturn) pMap[plt].returnAmt += absAmt;
+
+        if (!pmMap[plt]) pmMap[plt] = {};
+        if (!pmMap[plt][ym]) pmMap[plt][ym] = { amt: 0 };
+        pmMap[plt][ym].amt += amt;
+
+        if (!skuM[itemNo]) skuM[itemNo] = { desc, cat, amt:0, qty:0, orders:new Set(), returnAmt:0 };
+        skuM[itemNo].amt += amt;
+        skuM[itemNo].qty += qty;
+        if (docNo) skuM[itemNo].orders.add(docNo);
+        if (isReturn) skuM[itemNo].returnAmt += absAmt;
+
+        if (!custM[custNo]) custM[custNo] = { name:custName, plt, amt:0, qty:0, orders:new Set(), skus:new Set(), returnAmt:0 };
+        custM[custNo].amt += amt;
+        custM[custNo].qty += qty;
+        if (docNo) custM[custNo].orders.add(docNo);
+        custM[custNo].skus.add(itemNo);
+        if (isReturn) custM[custNo].returnAmt += absAmt;
+
+        if (!catM[cat]) catM[cat] = { amt:0, qty:0, skus:new Set() };
+        catM[cat].amt += amt;
+        catM[cat].qty += qty;
+        catM[cat].skus.add(itemNo);
+
+        if (!dailyMap.has(dateKey)) {
+          dailyMap.set(dateKey, { date: dateKey, amt:0, qty:0, orders:new Set(), returnAmt:0, byPlatform: {} });
+        }
+        const day = dailyMap.get(dateKey);
+        day.amt += amt;
+        day.qty += qty;
+        if (docNo) day.orders.add(docNo);
+        if (isReturn) day.returnAmt += absAmt;
+        if (!day.byPlatform[plt]) day.byPlatform[plt] = { amt:0, qty:0, orders:new Set(), returnAmt:0 };
+        const pDay = day.byPlatform[plt];
+        pDay.amt += amt;
+        pDay.qty += qty;
+        if (docNo) pDay.orders.add(docNo);
+        if (isReturn) pDay.returnAmt += absAmt;
+      });
+    });
+
+    const dailyData = Array.from(dailyMap.values()).map(d => ({
+      date: d.date, amt: d.amt, qty: Math.abs(d.qty), orders: d.orders.size,
+      returnAmt: d.returnAmt, returnRate: d.amt !== 0 ? (d.returnAmt / Math.abs(d.amt)) * 100 : 0,
+      byPlatform: d.byPlatform
+    })).sort((a,b) => a.date.localeCompare(b.date));
+
+    const returnRateTotal = grossSales ? (returnAmount / grossSales) * 100 : 0;
+    const allYMs = Object.keys(mMap).sort();
+    const monthly = allYMs.map(ym => ({ ym, ...mMap[ym] }));
+    const platformMonthly = {};
+    PLTS.forEach(p => { if (pmMap[p]) platformMonthly[p] = allYMs.map(ym => pmMap[p][ym]?.amt || 0); });
+
+    const platformTotals = Object.entries(pMap).map(([n,d]) => ({
+      name:n, amt:d.amt, qty:d.qty, orders:d.orders.size, returnAmt:d.returnAmt,
+      returnRate: d.amt !== 0 ? (d.returnAmt / Math.abs(d.amt)) * 100 : 0,
+      pct: grossSales ? Math.abs(d.amt)/grossSales*100 : 0
+    })).sort((a,b) => Math.abs(b.amt) - Math.abs(a.amt));
+
+    const topSKUs = Object.entries(skuM)
+      .map(([sku, d]) => ({
+        sku: sku,
+        desc: d.desc || sku,
+        netRevenue: d.amt,
+        returnPct: d.amt ? (d.returnAmt / Math.abs(d.amt)) * 100 : 0,
+        qty: Math.abs(d.qty),
+        orders: d.orders.size
+      }))
+      .sort((a, b) => Math.abs(b.netRevenue) - Math.abs(a.netRevenue))
+      .slice(0, 100);
+
+    const customers = Object.entries(custM).map(([no,d]) => ({ no, name:d.name, plt:d.plt, amt:d.amt, qty:d.qty, orders:d.orders.size, skus:d.skus.size, returnAmt:d.returnAmt, returnRate: d.amt ? (d.returnAmt / Math.abs(d.amt))*100 : 0 })).sort((a,b) => Math.abs(b.amt) - Math.abs(a.amt)).slice(0,100);
+    const categories = Object.entries(catM).map(([cat,d]) => ({ cat:cat||'Other', amt:d.amt, qty:d.qty, skus:d.skus.size })).sort((a,b) => Math.abs(b.amt) - Math.abs(a.amt));
+
+    // INVENTORY - WITH LOCATION COLUMN
+    const inventoryItems = [];
+    
+    results.forEach(({ co, items }) => {
+      const location = CO_LABEL[co] || co;
+      
+      items.forEach(item => {
+        const sku = item.No_ || item.No || '';
+        if (!sku) return;
+        
+        const stock = Number(item.EDC_Actual_Inventory) || 0;
+        const barcode = (item.EDC_Barcode || '').toString().trim();
+        const description = item.Description || '';
+        
+        inventoryItems.push({
+          sku: sku,
+          desc: description,
+          location: location,
+          stock: stock,
+          gtin: barcode || '—'
+        });
+      });
+    });
+    
+    inventoryItems.sort((a, b) => {
+      if (a.sku === b.sku) return a.location.localeCompare(b.location);
+      return a.sku.localeCompare(b.sku);
+    });
+
+    // Dynamic date range from actual data
+    let dataRange = 'No Data';
+    if (minDate && maxDate) {
+      const start = new Date(minDate);
+      const end = new Date(maxDate);
+      const startStr = start.toLocaleString('en', { month: 'short', year: '2-digit' });
+      const endStr = end.toLocaleString('en', { month: 'short', year: '2-digit' });
+      dataRange = `${startStr} – ${endStr}`;
+    }
+
+    const kpis = {
+      grossSales, returnAmount, netSales, returnRate: returnRateTotal,
+      totalQty: Math.abs(totalQty), uniqueOrders: orderSet.size,
+      uniqueSKUs: skuSet.size, uniqueCustomers: custSet.size,
+      dataRange: dataRange, avgOrderVal: orderSet.size ? netSales / orderSet.size : 0
+    };
+    const returnsData = returnLines.slice(0, 100).map(r => ({ ...r, amount: Math.abs(r.amount) }));
+
+    return { kpis, monthly, allYMs, platformTotals, platformMonthly, topSKUs, customers, categories, inventoryItems, returnsData, dailyData, lastSync: Date.now() };
+  }
+
+  // RENDER FUNCTIONS
+  function renderKPIs(s) {
+    const k = s.kpis;
+    const cards = [
+      {l:'Gross Sales', v:INR(k.grossSales), s:k.dataRange, a:'#f5a623'},
+      {l:'Returns', v:INR(k.returnAmount), s:'Total returns', a:'#ef4444'},
+      {l:'Net Sales', v:INR(k.netSales), s:`${PCT(k.returnRate)} return rate`, a:'#10b981'},
+      {l:'Units Sold (Net)', v:NUM(k.totalQty), s:'Total net quantity', a:'#3b82f6'},
+      {l:'Total Orders', v:NUM(k.uniqueOrders), s:'Invoice docs', a:'#06b6d4'},
+      {l:'Active SKUs', v:NUM(k.uniqueSKUs), s:'With sales', a:'#a855f7'},
+      {l:'Customers', v:NUM(k.uniqueCustomers), s:'Unique buyers', a:'#f472b6'},
+      {l:'Avg Order Value', v:INR(k.avgOrderVal), s:'Net per order', a:'#78716c'},
+    ];
+    el('kpi-grid').innerHTML = cards.map(c => `<div class="kpi" style="--acc:${c.a}"><div class="kl">${c.l}</div><div class="kv">${c.v}</div><div class="ks">${c.s}</div></div>`).join('');
+  }
+
+  function renderMonthly(s) {
+    destroyChart('ch-monthly');
+    if (!s.monthly.length) return;
+    const data = s.monthly.map(m => m.amt);
+    const axFmt = v => {
+      if (v === 0) return '₹0';
+      if (v >= 1e7) return '₹' + (v/1e7).toFixed(1) + 'Cr';
+      if (v >= 1e5) return '₹' + (v/1e5).toFixed(1) + 'L';
+      return '₹' + (v/1e3).toFixed(0) + 'K';
+    };
+    new Chart(el('ch-monthly'), {
+      type: 'bar',
+      data: { labels: s.monthly.map(m => m.label), datasets: [{ label: 'Net Revenue', data, backgroundColor: 'rgba(245,166,35,.6)', borderColor: '#f5a623', borderWidth: 1.5, borderRadius: 4 }] },
+      options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => ' ' + INR(c.raw) } } }, scales: { x: { grid: { color: 'rgba(30,45,69,.5)' }, ticks: { color: '#5a7290', font: { size: 10 } } }, y: { grid: { color: 'rgba(30,45,69,.5)' }, ticks: { color: '#5a7290', font: { size: 10 }, callback: axFmt } } } }
+    });
+    const totalAmt = data.reduce((a,b) => a+b, 0);
+    el('monthly-tbl').innerHTML = `</table><thead><tr><th>Month</th><th class="nr">Net Revenue</th><th class="nr">Share</th></tr></thead><tbody>${s.monthly.map(m => `<tr><td style="font-weight:600">${m.label}</td><td class="nr">${INR(m.amt)}</td><td class="nr">${totalAmt ? PCT(m.amt / totalAmt * 100) : '—'}</td></tr>`).join('')}<tr style="font-weight:700;border-top:2px solid var(--bd2)"><tr>Total</th><td class="nr">${INR(totalAmt)}</td><td class="nr">100%</td></tr></tbody></table>`;
+  }
+
+  function renderPie(s) {
+    destroyChart('ch-pie');
+    if (!s.platformTotals.length) return;
+    
+    new Chart(el('ch-pie'), {
+      type: 'doughnut',
+      data: { 
+        labels: s.platformTotals.map(p => p.name), 
+        datasets: [{ 
+          data: s.platformTotals.map(p => Math.abs(p.amt)), 
+          backgroundColor: s.platformTotals.map(p => PLT_CLR[p.name] || '#888'), 
+          borderColor: '#0e1521', 
+          borderWidth: 2 
+        }] 
+      },
+      options: { 
+        responsive: true, 
+        maintainAspectRatio: true,
+        cutout: '60%', 
+        plugins: { 
+          legend: { position: 'bottom', labels: { color: '#8da4bf', font: { size: 11 }, padding: 8 } }, 
+          tooltip: { callbacks: { label: c => ` ${c.label}: ${INR(c.raw)}` } } 
+        } 
+      }
+    });
+  }
+
+  function renderPlatformTable(s) {
+    if (!s.platformTotals.length) { noDataEl('plt-tbl'); return; }
+    el('plt-tbl').innerHTML = `
+      <table class="platform-table">
+        <thead><tr><th>Platform</th><th class="nr">Net Sales</th><th class="nr">Returns</th><th class="nr">Return Rate</th><th class="nr">Qty</th><th class="nr">Orders</th><th class="nr">Avg/Order</th></tr></thead>
+        <tbody>${s.platformTotals.map(p => `<tr><td>${pltTag(p.name)}</td><td class="nr">${INR(p.amt)}</td><td class="nr">${INR(p.returnAmt)}</td><td class="nr">${PCT(p.returnRate)}</td><td class="nr">${NUM(Math.abs(p.qty))}</td><td class="nr">${NUM(p.orders)}</td><td class="nr">${INR(p.orders ? Math.abs(p.amt) / p.orders : 0)}</td></tr>`).join('')}</tbody>
+      追赶
+    `;
+  }
+
+  function renderTrend(s) {
+    destroyChart('ch-trend');
+    const plts = Object.keys(s.platformMonthly);
+    if (!plts.length) return;
+    const labels = s.allYMs.map(ym => s.monthly.find(m => m.ym === ym)?.label || ym);
+    new Chart(el('ch-trend'), {
+      type: 'line', data: { labels, datasets: plts.map(p => ({ label: p, data: s.platformMonthly[p], borderColor: PLT_CLR[p] || '#888', backgroundColor: (PLT_CLR[p] || '#888') + '18', borderWidth: 2, tension: 0.35, pointRadius: 3, fill: false })) },
+      options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { labels: { color: '#8da4bf', font: { size: 11 }, padding: 10 } }, tooltip: { callbacks: { label: c => ` ${c.dataset.label}: ${INR(c.raw)}` } } }, scales: { x: { grid: { color: 'rgba(30,45,69,.5)' }, ticks: { color: '#5a7290', font: { size: 10 } } }, y: { grid: { color: 'rgba(30,45,69,.5)' }, ticks: { color: '#5a7290', font: { size: 10 }, callback: v => INR(v) } } } }
+    });
+  }
+
+  function renderPlatformKPIs(s) {
+    el('plt-kpis').innerHTML = s.platformTotals.map(p => `<div class="kpi" style="--acc:${PLT_CLR[p.name] || '#888'}"><div class="kl">${p.name}</div><div class="kv">${INR(p.amt)}</div><div class="ks">${PCT(p.returnRate)} returns · ${NUM(p.orders)} orders</div></div>`).join('');
+  }
+
+  function renderSKUs(s) {
+    if (!s.topSKUs || !s.topSKUs.length) { noDataEl('sku-tbl', 'No SKU data available'); return; }
+    el('sku-tbl').innerHTML = `<table><thead><tr><th>#</th><th>SKU</th><th>Description</th><th class="nr">Net Revenue</th><th class="nr">Return %</th><th class="nr">Qty</th><th class="nr">Orders</th></tr></thead><tbody>${s.topSKUs.slice(0, 100).map((sku, idx) => `<tr><td class="mono">${idx + 1}</td><td class="mono">${escapeHtml(sku.sku)}</td><td>${escapeHtml(sku.desc)}</td><td class="nr">${INR(sku.netRevenue)}</td><td class="nr">${PCT(sku.returnPct)}</td><td class="nr">${NUM(sku.qty)}</td><td class="nr">${NUM(sku.orders)}</td></tr>`).join('')}</tbody></table>`;
+  }
+
+  function escapeHtml(str) {
+    if (!str) return '';
+    return str.replace(/[&<>]/g, function(m) {
+      if (m === '&') return '&amp;';
+      if (m === '<') return '&lt;';
+      if (m === '>') return '&gt;';
+      return m;
+    });
+  }
+
+  function filterInventory() {
+    if (!_invItems.length) {
+      if (el('inv-count')) el('inv-count').textContent = '';
+      el('inv-tbl').innerHTML = '<div class="nodata">No inventory data — click Refresh to sync</div>';
+      return;
+    }
+    const q = (el('inv-search')?.value || '').toLowerCase().trim();
+    const locationFilter = el('inv-location-filter')?.value || 'ALL';
+    
+    let rows = [..._invItems];
+    
+    // Apply location filter
+    if (locationFilter !== 'ALL') {
+      rows = rows.filter(r => r.location === locationFilter);
+    }
+    
+    // Apply search filter
+    if (q) {
+      rows = rows.filter(r => r.sku.toLowerCase().includes(q) || r.desc.toLowerCase().includes(q));
+    }
+    
+    rows.sort((a, b) => {
+      let va = a[_invSort.col], vb = b[_invSort.col];
+      if (typeof va === 'string') { va = va.toLowerCase(); vb = vb.toLowerCase(); }
+      if (va < vb) return _invSort.dir === 'asc' ? -1 : 1;
+      if (va > vb) return _invSort.dir === 'asc' ? 1 : -1;
+      return 0;
+    });
+    
+    if (el('inv-count')) el('inv-count').textContent = `${rows.length.toLocaleString('en-IN')} items`;
+    if (!rows.length) { el('inv-tbl').innerHTML = '<div class="nodata">No items match the filters.</div>'; return; }
+    
+    const sClass = v => v === 0 ? 'stk-red' : v < 50 ? 'stk-yel' : 'stk-grn';
+    const thSort = (col, lbl, cls = 'nr') => {
+      const isActive = _invSort.col === col;
+      const dirCls = isActive ? (_invSort.dir === 'asc' ? 'sort-asc' : 'sort-desc') : '';
+      return `<th class="sortable ${cls} ${dirCls}" onclick="APP.sortInventory('${col}')">${lbl}</th>`;
+    };
+    el('inv-tbl').innerHTML = `<table><thead><tr>${thSort('sku', 'SKU', '')}${thSort('desc', 'Description', '')}${thSort('location', 'Location', '')}${thSort('stock', 'Current Stock')}<th>Barcode</th></tr></thead><tbody>${rows.slice(0, 500).map(r => `<tr><td class="mono">${escapeHtml(r.sku)}</td><td style="max-width:300px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(r.desc)}${r.stock === 0 ? '<span class="badge-low">OUT</span>' : r.stock < 20 ? '<span class="badge-low">LOW</span>' : ''}</td><td>${getLocationTag(r.location)}</td><td class="nr ${sClass(r.stock)}">${NUM(r.stock)}</td><td class="mono">${escapeHtml(r.gtin)}</td></tr>`).join('')}</tbody></table>`;
+    if (rows.length > 500) {
+      el('inv-tbl').innerHTML += `<div class="nodata" style="padding:10px">Showing first 500 of ${rows.length.toLocaleString('en-IN')} items. Use search to narrow down.</div>`;
+    }
+  }
+
+  function sortInventory(col) {
+    if (_invSort.col === col) _invSort.dir = _invSort.dir === 'asc' ? 'desc' : 'asc';
+    else { _invSort.col = col; _invSort.dir = 'asc'; }
+    filterInventory();
+  }
+
+  function exportInventoryCSV() {
+    if (!_invItems.length) { toast('No inventory data to export', 'er'); return; }
+    const q = (el('inv-search')?.value || '').toLowerCase().trim();
+    const locationFilter = el('inv-location-filter')?.value || 'ALL';
+    let rows = [..._invItems];
+    if (locationFilter !== 'ALL') rows = rows.filter(r => r.location === locationFilter);
+    if (q) rows = rows.filter(r => r.sku.toLowerCase().includes(q) || r.desc.toLowerCase().includes(q));
+    const esc = v => `"${String(v).replace(/"/g, '""')}"`;
+    const csv = [['SKU', 'Description', 'Location', 'Current Stock', 'Barcode'].join(','), ...rows.map(r => [esc(r.sku), esc(r.desc), r.location, r.stock, esc(r.gtin)].join(','))].join('\n');
+    const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = Object.assign(document.createElement('a'), { href: url, download: `inventory_${new Date().toISOString().slice(0, 10)}.csv` });
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    toast(`📥 Exported ${rows.length} items to CSV`, 'ok');
+  }
+
+  function renderInventory(s) {
+    _invItems = (s.inventoryItems || []);
+    filterInventory();
+  }
+
+  function renderCustomers(s) {
+    if (!s.customers.length) { noDataEl('cust-tbl'); return; }
+    el('cust-tbl').innerHTML = `<table><thead><tr><th>#</th><th>Customer</th><th>Platform</th><th class="nr">Net Sales</th><th class="nr">Return %</th><th class="nr">Orders</th><th class="nr">SKUs</th><th class="nr">Avg/Order</th></tr></thead><tbody>${s.customers.slice(0, 100).map((c, i) => `<tr><td class="mono">${i+1}</td><td>${escapeHtml(c.name || c.no)}</td><td>${pltTag(c.plt)}</td><td class="nr">${INR(c.amt)}</td><td class="nr">${PCT(c.returnRate)}</td><td class="nr">${NUM(c.orders)}</td><td class="nr">${NUM(c.skus)}</td><td class="nr">${INR(c.orders ? Math.abs(c.amt) / c.orders : 0)}</td></tr>`).join('')}</tbody></table>`;
+  }
+
+  function renderReturns(s) {
+    if (!s.returnsData.length) { noDataEl('ret-tbl'); return; }
+    el('ret-tbl').innerHTML = `<table><thead><tr><th>Date</th><th>SKU</th><th>Description</th><th>Customer</th><th>Platform</th><th class="nr">Return Amt</th><th class="nr">Qty</th></tr></thead><tbody>${s.returnsData.slice(0, 100).map(r => `<tr><td class="mono">${r.date.slice(0, 10)}</td><td class="mono">${escapeHtml(r.sku)}</td><td style="max-width:200px;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(r.desc)}</td><td style="max-width:150px;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(r.custName)}</td><td>${pltTag(r.plt)}</td><td class="nr">${INR(r.amount)}</td><td class="nr">${NUM(r.qty)}</td></tr>`).join('')}</tbody></table>`;
+    destroyChart('ch-return-rate');
+    if (!s.platformTotals.length) return;
+    new Chart(el('ch-return-rate'), {
+      type: 'bar', data: { labels: s.platformTotals.map(p => p.name), datasets: [{ label: 'Return Rate (%)', data: s.platformTotals.map(p => p.returnRate), backgroundColor: '#ef4444', borderRadius: 4 }] },
+      options: { responsive: true, maintainAspectRatio: false, plugins: { tooltip: { callbacks: { label: ctx => ` ${ctx.raw.toFixed(1)}%` } } }, scales: { y: { title: { display: true, text: '%', color: '#8da4bf' }, ticks: { callback: v => v + '%' } } } }
+    });
+  }
+
+  function refreshDailyView() {
+    if (!STATE || !STATE.dailyData) { noDataEl('daily-tbl', 'No daily data available.'); return; }
+    const platform = el('daily-platform-filter').value;
+    const fromDate = el('daily-from').value;
+    const toDate = el('daily-to').value;
+    let filtered = [...STATE.dailyData];
+    if (fromDate) filtered = filtered.filter(d => d.date >= fromDate);
+    if (toDate) filtered = filtered.filter(d => d.date <= toDate);
+    if (platform !== 'ALL') {
+      filtered = filtered.map(day => {
+        const pData = day.byPlatform[platform];
+        if (!pData) return null;
+        return { date: day.date, amt: pData.amt, qty: pData.qty, orders: pData.orders.size, returnAmt: pData.returnAmt, returnRate: pData.amt !== 0 ? (pData.returnAmt / Math.abs(pData.amt)) * 100 : 0 };
+      }).filter(d => d !== null);
+    }
+    if (!filtered.length) { noDataEl('daily-tbl', 'No data for selected filters.'); destroyChart('ch-daily'); return; }
+    destroyChart('ch-daily');
+    new Chart(el('ch-daily'), {
+      type: 'line', data: { labels: filtered.map(d => d.date.slice(5)), datasets: [{ label: 'Net Sales', data: filtered.map(d => d.amt), borderColor: '#f5a623', backgroundColor: 'rgba(245,166,35,.1)', fill: true, tension: 0.3 }] },
+      options: { responsive: true, maintainAspectRatio: false, plugins: { tooltip: { callbacks: { label: ctx => ' ' + INR(ctx.raw) } } }, scales: { y: { ticks: { callback: v => INR(v) } } } }
+    });
+    el('daily-tbl').innerHTML = `<table><thead><tr><th>Date</th><th class="nr">Net Sales</th><th class="nr">Qty</th><th class="nr">Orders</th><th class="nr">Returns Amt</th><th class="nr">Return Rate</th></tr></thead><tbody>${filtered.map(d => `<tr><td class="mono">${d.date}</td><td class="nr">${INR(d.amt)}</td><td class="nr">${NUM(Math.abs(d.qty))}</td><td class="nr">${NUM(d.orders)}</td><td class="nr">${INR(d.returnAmt)}</td><td class="nr">${PCT(d.returnRate)}</td></tr>`).join('')}</tbody></table>`;
+  }
+
+  function renderAll(s) {
+    STATE = s;
+    renderKPIs(s); renderMonthly(s); renderPie(s); renderPlatformTable(s);
+    renderTrend(s); renderPlatformKPIs(s); renderSKUs(s);
+    renderInventory(s); renderCustomers(s); renderReturns(s);
+    refreshDailyView();
+    el('logo').innerHTML = `Sales & Revenue Intelligence <em>· ${s.kpis.dataRange}</em>`;
+  }
+
+  function showErrorBanner(msg) {
+    const banner = el('err-banner'); if (!banner) return;
+    banner.style.display = 'block';
+    banner.innerHTML = `<div class="callout err"><strong>❌ Connection Error</strong><div style="margin-top:8px">${msg || 'Failed to connect to Business Central'}</div><div style="margin-top:10px"><button class="btn" onclick="APP.sync()">↻ Retry</button> <button class="btn" onclick="APP.openSettings()">⚙ Settings</button> <a href="#" onclick="document.getElementById('err-banner').style.display='none';return false">✕ Dismiss</a></div></div>`;
+  }
+
+  let _refreshTimer = null, _countdownTimer = null, _nextSync = 0;
+
+  async function sync(isIncremental = true) {
+    clearTimeout(_refreshTimer); clearInterval(_countdownTimer);
+    setSyncStatus('syncing', 'Syncing...');
+    setProgress(-1);
+    setLoading(true, 'Connecting to Business Central...', '');
+    try {
+      const results = [];
+      for (const co of CFG.cos) {
+        const data = await fetchCompany(co, (msg, det) => setLoading(true, msg, det));
+        results.push(data);
+      }
+      setLoading(true, 'Processing data...', '');
+      const state = processData(results);
+      
+      await STORE.set('iqState', state).catch(() => {});
+      await STORE.set('iqSync', Date.now()).catch(() => {});
+      setLastSyncTime();
+      
+      renderAll(state);
+      setProgress(100); setLoading(false);
+      const t = new Date().toLocaleTimeString('en', { hour: '2-digit', minute: '2-digit' });
+      setSyncStatus('live', `Synced ${t}`);
+      toast(`✅ Dashboard updated — Net Sales ${INR(state.kpis.netSales)}`, 'ok');
+    } catch (e) {
+      setProgress(100); setLoading(false);
+      setSyncStatus('err', 'Sync failed');
+      toast(`❌ ${e.message || 'Failed to fetch'}`, 'er', 8000);
+      showErrorBanner(e.message);
+      console.error(e);
+    }
+    _nextSync = Date.now() + CFG.refreshMs;
+    _refreshTimer = setTimeout(() => sync(true), CFG.refreshMs);
+    _countdownTimer = setInterval(() => {
+      const left = _nextSync - Date.now();
+      if (left <= 0) return;
+      const nextSyncTime = new Date(_nextSync);
+      const timeStr = nextSyncTime.toLocaleTimeString('en', { hour: '2-digit', minute: '2-digit' });
+      el('sync-info').textContent = `Next at ${timeStr}`;
+    }, 15000);
+  }
+
+  async function forceFullSync() {
+    clearLastSyncTime();
+    toast('Starting full sync (all data)...', 'in');
+    await sync(false);
+  }
+
+  function openSettings() {
+    el('s-url').value = CFG.url;
+    el('s-user').value = CFG.user;
+    el('s-pass').value = CFG.pass;
+    el('s-cos').value = CFG.cos.join(', ');
+    el('s-from-date').value = CFG.fromDate;
+    el('s-to-date').value = CFG.toDate;
+    el('modal-settings').classList.add('on');
+  }
+  
+  function closeSettings() { el('modal-settings').classList.remove('on'); }
+  
+  function saveSettings() {
+    LS.setItem('bc_url', el('s-url').value.trim());
+    LS.setItem('bc_user', el('s-user').value.trim());
+    LS.setItem('bc_pass', el('s-pass').value.trim());
+    LS.setItem('bc_cos', el('s-cos').value.trim());
+    LS.setItem('bc_from_date', el('s-from-date').value.trim());
+    LS.setItem('bc_to_date', el('s-to-date').value.trim());
+    closeSettings();
+    forceFullSync();
+  }
+
+  async function init() {
+    document.querySelectorAll('.tb').forEach(btn => btn.addEventListener('click', () => showPage(btn.dataset.page)));
+    el('modal-settings').addEventListener('click', e => { if (e.target === el('modal-settings')) closeSettings(); });
+    
+    const today = new Date().toISOString().slice(0, 10);
+    const thirtyDaysAgo = new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10);
+    el('daily-from').value = thirtyDaysAgo;
+    el('daily-to').value = today;
+    
+    try {
+      const cached = await STORE.get('iqState');
+      const lastSync = await STORE.get('iqSync');
+      if (cached && cached.kpis) {
+        renderAll(cached);
+        const ageMs = Date.now() - (lastSync || 0);
+        const ageMin = Math.round(ageMs / 60000);
+        setSyncStatus('live', `Cached · ${ageMin}m ago`);
+        toast(`📦 Showing cached data from ${ageMin} minutes ago. Refreshing in background...`, 'in', 4000);
+      }
+    } catch(e) {}
+    
+    sync(true);
+  }
+
+  window.APP = { sync, forceFullSync, init, openSettings, closeSettings, saveSettings, refreshDailyView, filterInventory, sortInventory, exportInventoryCSV };
+})();
+
+window.addEventListener('load', () => { if (typeof Chart !== 'undefined') APP.init(); else { const s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js'; s.onload = APP.init; document.head.appendChild(s); } });
+</script>
+</body>
+</html>
